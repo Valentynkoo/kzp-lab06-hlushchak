@@ -1,0 +1,8 @@
+Поріг рейтингу: 9.0
+Фільмів у вибірці: 3
+Режисерів: 2
+Фільмів за режисерами:
+  Francis Ford Coppola: 2
+  Frank Darabont: 1
+Середня оцінка: 9.17
+Найдовший фільм: The Godfather Part II (Francis Ford Coppola, 202 хв)

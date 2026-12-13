@@ -45,6 +45,12 @@ jobs:
           "$PY" -m pip install --no-deps dist/*.whl
           "$PY" -m kzp_lab06.cli data/movies.csv reports/wheel-summary.txt
           cat reports/wheel-summary.txt
+          "$PY" -m kzp_lab06.cli data/movies-mixed.csv reports/wheel-mixed.txt --recommend
+          cat reports/wheel-mixed.txt
+          if "$PY" -m kzp_lab06.cli data/broken-kind.csv reports/wheel-broken-kind.txt; then
+            echo "Очікувалася помилка для data/broken-kind.csv"
+            exit 1
+          fi
           if "$PY" -m kzp_lab06.cli data/broken.csv reports/wheel-broken.txt; then
             echo "Очікувалася помилка для data/broken.csv"
             exit 1

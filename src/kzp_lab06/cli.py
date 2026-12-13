@@ -4,10 +4,15 @@ import argparse
 import sys
 from pathlib import Path
 
-from .analysis import DEFAULT_MINIMUM_RATING, make_summary
+from .analysis import (
+    DEFAULT_MINIMUM_RATING,
+    make_summary,
+    rank_by_recommendation,
+    select_top_rated,
+)
 from .errors import DataError
 from .loader import load_movies
-from .reporting import format_report, write_report
+from .reporting import format_recommendations, format_report, write_report
 
 EXIT_OK = 0
 EXIT_DATA_ERROR = 2
@@ -36,6 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_MINIMUM_RATING,
         help=f"мінімальна оцінка для відбору (типово {DEFAULT_MINIMUM_RATING})",
     )
+    parser.add_argument(
+        "--recommend",
+        action="store_true",
+        help="дописати до звіту три фільми з найвищою оцінкою рекомендації",
+    )
     return parser
 
 
@@ -47,7 +57,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         movies = load_movies(args.input_csv)
         summary = make_summary(movies, minimum_rating=args.min_rating)
-        write_report(args.output_report, format_report(summary))
+        text = format_report(summary)
+        if args.recommend:
+            ranked = rank_by_recommendation(select_top_rated(movies, args.min_rating))
+            text += format_recommendations(ranked)
+        write_report(args.output_report, text)
     except (DataError, OSError) as error:
         # Це межа CLI: тут помилка стає повідомленням для користувача, а не traceback.
         print(f"Помилка даних: {error}", file=sys.stderr)

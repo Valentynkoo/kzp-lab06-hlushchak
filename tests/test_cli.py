@@ -104,3 +104,32 @@ def test_module_run_error_exit_code_and_message(tmp_path: Path) -> None:
     assert result.returncode == 2
     assert "Помилка даних: Рядок 3" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+MIXED = ROOT / "data" / "movies-mixed.csv"
+BROKEN_KIND = ROOT / "data" / "broken-kind.csv"
+
+
+def test_main_recommend_appends_ranked_section(tmp_path: Path) -> None:
+    output = tmp_path / "summary.txt"
+
+    assert main([str(MIXED), str(output), "--recommend"]) == 0
+
+    lines = output.read_text(encoding="utf-8").splitlines()
+    assert lines[lines.index("Рекомендації:") + 1] == "  The Godfather [feature]: 100.75"
+    assert len(lines) - lines.index("Рекомендації:") == 4
+
+
+def test_main_without_recommend_has_no_section(tmp_path: Path) -> None:
+    output = tmp_path / "summary.txt"
+
+    main([str(MIXED), str(output)])
+
+    assert "Рекомендації" not in output.read_text(encoding="utf-8")
+
+
+def test_main_unknown_kind_returns_two(tmp_path: Path, capsys) -> None:
+    code = main([str(BROKEN_KIND), str(tmp_path / "out.txt")])
+
+    assert code == 2
+    assert "Рядок 3" in capsys.readouterr().err

@@ -1,0 +1,12 @@
+Поріг рейтингу: 8.0
+Фільмів у вибірці: 8
+Режисерів: 6
+Фільмів за режисерами:
+  Christopher Nolan: 2
+  Francis Ford Coppola: 2
+  Frank Darabont: 1
+  Michael Mann: 1
+  Quentin Tarantino: 1
+  Stanley Kubrick: 1
+Середня оцінка: 8.79
+Найдовший фільм: The Godfather Part II (Francis Ford Coppola, 202 хв)

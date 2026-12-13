@@ -1,19 +1,18 @@
-"""Читання CSV-каталогу фільмів і перетворення полів на типізовані значення.
+"""Читання CSV-каталогу фільмів і перетворення рядків на об'єкти-фільми.
 
-Модуль не друкує звіт і не виконує аналіз: він лише читає файл і перевіряє записи.
+Модуль не друкує звіт і не виконує аналіз: він лише читає файл і створює об'єкти.
+Стовпець kind необов'язковий: без нього кожен рядок стає ігровим фільмом (FeatureFilm).
 """
 
 import csv
-import math
 from pathlib import Path
 
 from .errors import DataError
+from .models import KIND_DOCUMENTARY, KIND_FEATURE, Documentary, FeatureFilm, Movie
 
 REQUIRED_FIELDS = ("title", "director", "year", "duration", "rating")
-MIN_RATING = 0.0
-MAX_RATING = 10.0
-
-Movie = dict[str, object]
+KIND_FIELD = "kind"
+KINDS: dict[str, type[Movie]] = {KIND_FEATURE: FeatureFilm, KIND_DOCUMENTARY: Documentary}
 
 
 def _text(row: dict, row_number: int, field: str) -> str:
@@ -37,40 +36,50 @@ def _integer(row: dict, row_number: int, field: str) -> int:
         raise DataError(f"Рядок {row_number}: поле {field} має бути цілим числом") from error
 
 
-def _rating(row: dict, row_number: int) -> float:
-    """Перетворює оцінку на число від 0 до 10."""
-    text = _text(row, row_number, "rating")
+def _number(row: dict, row_number: int, field: str) -> float:
+    """Перетворює поле на число; діапазон перевіряє setter моделі."""
+    text = _text(row, row_number, field)
     try:
-        value = float(text)
+        return float(text)
     except ValueError as error:
-        raise DataError(f"Рядок {row_number}: поле rating має бути числом") from error
-    # float("nan") і float("inf") успішно розбираються, тому їх відхиляємо явно.
-    if not math.isfinite(value) or not MIN_RATING <= value <= MAX_RATING:
-        raise DataError(f"Рядок {row_number}: rating має бути від {MIN_RATING:g} до {MAX_RATING:g}")
-    return value
+        raise DataError(f"Рядок {row_number}: поле {field} має бути числом") from error
+
+
+def _movie_class(row: dict, row_number: int) -> type[Movie]:
+    """Обирає підтип фільму за полем kind; без поля kind це FeatureFilm."""
+    if KIND_FIELD not in row:
+        return FeatureFilm
+    kind = _text(row, row_number, KIND_FIELD).lower()
+    try:
+        return KINDS[kind]
+    except KeyError:
+        known = ", ".join(sorted(KINDS))
+        message = f"Рядок {row_number}: невідомий kind {kind!r} (очікується {known})"
+        raise DataError(message) from None
 
 
 def parse_movie(row: dict, row_number: int) -> Movie:
-    """Перетворює один рядок CSV на словник із типізованими значеннями."""
+    """Перетворює один рядок CSV на об'єкт відповідного підтипу."""
     if None in row:
         raise DataError(f"Рядок {row_number}: кількість значень більша за кількість стовпців")
-    year = _integer(row, row_number, "year")
-    duration = _integer(row, row_number, "duration")
-    if year <= 0:
-        raise DataError(f"Рядок {row_number}: year має бути додатним")
-    if duration <= 0:
-        raise DataError(f"Рядок {row_number}: duration має бути додатною")
-    return {
-        "title": _text(row, row_number, "title"),
-        "director": _text(row, row_number, "director"),
-        "year": year,
-        "duration": duration,
-        "rating": _rating(row, row_number),
-    }
+    movie_class = _movie_class(row, row_number)
+    try:
+        # Тут рядок стає об'єктом: інваріанти перевіряються в setter-ах моделі.
+        return movie_class(
+            title=_text(row, row_number, "title"),
+            director=_text(row, row_number, "director"),
+            year=_integer(row, row_number, "year"),
+            duration=_integer(row, row_number, "duration"),
+            rating=_number(row, row_number, "rating"),
+        )
+    except ValueError as error:
+        if isinstance(error, DataError):
+            raise
+        raise DataError(f"Рядок {row_number}: {error}") from error
 
 
 def load_movies(path: Path) -> list[Movie]:
-    """Читає CSV-файл і повертає список фільмів.
+    """Читає CSV-файл і повертає список об'єктів-фільмів.
 
     Правила: файл без заголовка або з неправильним заголовком — DataError;
     файл лише із заголовком дає порожній список; перший рядок даних має номер 2.
@@ -80,9 +89,12 @@ def load_movies(path: Path) -> list[Movie]:
         with path.open("r", encoding="utf-8", newline="") as source:
             reader = csv.DictReader(source)
             header = reader.fieldnames
-            if header is None or sorted(header) != sorted(REQUIRED_FIELDS):
+            allowed = (sorted(REQUIRED_FIELDS), sorted((*REQUIRED_FIELDS, KIND_FIELD)))
+            if header is None or sorted(header) not in allowed:
                 expected = ",".join(REQUIRED_FIELDS)
-                raise DataError(f"Некоректний заголовок CSV: очікується {expected}")
+                raise DataError(
+                    f"Некоректний заголовок CSV: очікується {expected} (необов'язково {KIND_FIELD})"
+                )
             return [parse_movie(row, number) for number, row in enumerate(reader, start=2)]
     except (OSError, UnicodeDecodeError, csv.Error) as error:
         raise DataError(f"Не вдалося прочитати файл {path}: {error}") from error

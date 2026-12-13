@@ -1,7 +1,8 @@
 from pathlib import Path
 
-from kzp_lab06.analysis import make_summary
-from kzp_lab06.reporting import format_report, write_report
+from kzp_lab06.analysis import make_summary, rank_by_recommendation
+from kzp_lab06.models import Documentary, FeatureFilm, Movie
+from kzp_lab06.reporting import format_recommendations, format_report, write_report
 
 EXPECTED_REPORT = (
     "Поріг рейтингу: 8.0\n"
@@ -15,17 +16,11 @@ EXPECTED_REPORT = (
 )
 
 
-def sample_movies() -> list[dict]:
+def sample_movies() -> list[Movie]:
     return [
-        {"title": "Inception", "director": "Nolan", "year": 2010, "duration": 148, "rating": 8.8},
-        {
-            "title": "Strangelove",
-            "director": "Kubrick",
-            "year": 1964,
-            "duration": 95,
-            "rating": 8.4,
-        },
-        {"title": "Cats", "director": "Hooper", "year": 2019, "duration": 110, "rating": 2.8},
+        FeatureFilm("Inception", "Nolan", 2010, 148, 8.8),
+        FeatureFilm("Strangelove", "Kubrick", 1964, 95, 8.4),
+        FeatureFilm("Cats", "Hooper", 2019, 110, 2.8),
     ]
 
 
@@ -87,3 +82,18 @@ def test_write_report_overwrites_existing_file(tmp_path: Path) -> None:
     write_report(output, "новий\n")
 
     assert output.read_text(encoding="utf-8") == "новий\n"
+
+
+def test_recommendations_section_lists_best_first() -> None:
+    movies = [FeatureFilm("A", "X", 2000, 120, 8.5), Documentary("B", "Y", 2001, 60, 9.0)]
+
+    text = format_recommendations(rank_by_recommendation(movies))
+
+    assert text == "Рекомендації:\n  A [feature]: 91.00\n  B [documentary]: 87.00\n"
+
+
+def test_recommendations_limit_and_empty_input() -> None:
+    many = [FeatureFilm(str(n), "X", 2000, 100, 8.0) for n in range(5)]
+
+    assert len(format_recommendations(rank_by_recommendation(many)).splitlines()) == 4
+    assert format_recommendations([]) == "Рекомендації:\n  немає\n"

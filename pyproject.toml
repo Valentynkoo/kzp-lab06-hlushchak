@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kzp-lab06"
-version = "0.1.0"
-description = "Каталог фільмів: обробка CSV засобами Python (лабораторна робота 6, варіант 8)"
+version = "0.2.0"
+description = "Каталог фільмів: обробка CSV засобами Python (лабораторна робота 7, варіант 8)"
 readme = "README.md"
 requires-python = ">=3.11"
 

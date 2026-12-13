@@ -4,6 +4,7 @@ import pytest
 
 from kzp_lab06.errors import DataError
 from kzp_lab06.loader import load_movies
+from kzp_lab06.models import Documentary, FeatureFilm
 
 HEADER = "title,director,year,duration,rating\n"
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "movies.csv"
@@ -20,21 +21,17 @@ def test_loads_sample_file_with_typed_values() -> None:
     movies = load_movies(DATA_FILE)
 
     assert len(movies) == 10
-    assert movies[0] == {
-        "title": "The Shawshank Redemption",
-        "director": "Frank Darabont",
-        "year": 1994,
-        "duration": 142,
-        "rating": 9.3,
-    }
-    assert isinstance(movies[0]["year"], int)
-    assert isinstance(movies[0]["rating"], float)
+    first = movies[0]
+    assert isinstance(first, FeatureFilm)
+    assert first == FeatureFilm("The Shawshank Redemption", "Frank Darabont", 1994, 142, 9.3)
+    assert isinstance(first.year, int)
+    assert isinstance(first.rating, float)
 
 
 def test_title_with_comma_stays_one_field() -> None:
     movies = load_movies(DATA_FILE)
 
-    titles = [movie["title"] for movie in movies]
+    titles = [movie.title for movie in movies]
     assert "Hello, Dolly!" in titles
     assert any(title.startswith("Dr. Strangelove, or") for title in titles)
 
@@ -67,8 +64,8 @@ def test_column_order_does_not_matter(tmp_path: Path) -> None:
 
     movies = load_movies(write_csv(tmp_path, text))
 
-    assert movies[0]["title"] == "Heat"
-    assert movies[0]["rating"] == 8.0
+    assert movies[0].title == "Heat"
+    assert movies[0].rating == 8.0
 
 
 def test_missing_value_in_row_names_row_and_field(tmp_path: Path) -> None:
@@ -124,7 +121,7 @@ def test_boundary_values_are_accepted(tmp_path: Path) -> None:
 
     movies = load_movies(write_csv(tmp_path, text))
 
-    assert [movie["rating"] for movie in movies] == [0.0, 10.0]
+    assert [movie.rating for movie in movies] == [0.0, 10.0]
 
 
 def test_duplicate_rows_are_kept(tmp_path: Path) -> None:
@@ -161,3 +158,40 @@ def test_input_file_is_not_modified() -> None:
     load_movies(DATA_FILE)
 
     assert DATA_FILE.read_bytes() == before
+
+
+def test_file_without_kind_column_gives_feature_films() -> None:
+    assert all(type(movie) is FeatureFilm for movie in load_movies(DATA_FILE))
+
+
+def test_kind_column_selects_subtype(tmp_path: Path) -> None:
+    text = (
+        "title,director,year,duration,rating,kind\n"
+        "A,X,2000,100,8,feature\n"
+        "B,Y,2001,60,9,Documentary\n"
+    )
+
+    movies = load_movies(write_csv(tmp_path, text))
+
+    assert [type(movie) for movie in movies] == [FeatureFilm, Documentary]
+
+
+def test_unknown_kind_names_row_and_value(tmp_path: Path) -> None:
+    text = "title,director,year,duration,rating,kind\nA,X,2000,100,8,cartoon\n"
+
+    with pytest.raises(DataError, match=r"Рядок 2.*cartoon"):
+        load_movies(write_csv(tmp_path, text))
+
+
+def test_empty_kind_value_is_rejected(tmp_path: Path) -> None:
+    text = "title,director,year,duration,rating,kind\nA,X,2000,100,8,\n"
+
+    with pytest.raises(DataError, match=r"Рядок 2.*kind"):
+        load_movies(write_csv(tmp_path, text))
+
+
+def test_setter_error_becomes_data_error_with_cause(tmp_path: Path) -> None:
+    with pytest.raises(DataError, match=r"Рядок 2.*rating") as info:
+        load_movies(write_csv(tmp_path, HEADER + "A,X,2000,100,11\n"))
+
+    assert isinstance(info.value.__cause__, ValueError)
